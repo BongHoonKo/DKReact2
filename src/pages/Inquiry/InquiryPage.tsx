@@ -1,15 +1,18 @@
 import { useState, useMemo, useCallback, useEffect } from "react";
-import { callApexRest } from "../api/apexRestApi";
-import Spinner from "../components/custom/Spinner";
-import Field from "../components/custom/Field";
+import { callApexRest } from "../../api/apexRestApi";
+import Spinner from "../../components/custom/Spinner";
+import Field from "../../components/custom/Field";
 import { useSearchParams } from "react-router";
-import { PickList } from "../types/types";
-import { useConfirm } from "../components/custom/confirm/confirmContext";
+import { PickList } from "../../types/types";
+import { useConfirm } from "../../components/custom/confirm/confirmContext";
 
-type InquiryResponse = {
-  success: boolean;
-  message: string;
-}
+import { CREATE_INQUIRY_MUTATION } from "./query";
+import { executeGraphQL } from "../../api/graphqlClient";
+
+// type InquiryResponse = {
+//   success: boolean;
+//   message: string;
+// }
 
 export default function InquiryPage() {
   const [searchParams] = useSearchParams();
@@ -44,7 +47,18 @@ export default function InquiryPage() {
 
   const formData = useMemo(() => {
     return { name, email, phone, detail, type, agreement }
-  }, [name, email, phone, detail, type, agreement])
+  }, [name, email, phone, detail, type, agreement]);
+
+  const graphQLFormData = useMemo(() => {
+    return {
+      Name: name,
+      email__c: email,
+      phone__c: phone,
+      details__c: detail,
+      type__c: type,
+      agreement__c: agreement
+    }
+  }, [name, email, phone, detail, type, agreement]);
 
   const handleSubmit = useCallback(async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -54,18 +68,27 @@ export default function InquiryPage() {
       if(!isConfirm) return;
 
       setIsLoading(true);
-      const resultData = await callApexRest<InquiryResponse>('/react/job_inquiry', {
-        method: 'POST',
-        body: formData
+      const graphQLResult = await executeGraphQL(CREATE_INQUIRY_MUTATION, {
+        input: {
+          Inquiry__c: graphQLFormData,
+        },
       });
-
-      console.log(resultData);
-      if(resultData.success) {
+      console.log('graphQLResult ===> ', graphQLResult);
+      if(graphQLResult) {
         setIsSuccess(true);
-      } else {
-        console.error(resultData.message);
-        alert(resultData.message);
       }
+      // const resultData = await callApexRest<InquiryResponse>('/react/job_inquiry', {
+      //   method: 'POST',
+      //   body: formData
+      // });
+
+      // console.log(resultData);
+      // if(resultData.success) {
+      //   setIsSuccess(true);
+      // } else {
+      //   console.error(resultData.message);
+      //   alert(resultData.message);
+      // }
     } catch (error) {
       console.error(error);
       alert((error as Error)?.message || '문의 제출 중 오류가 발생했습니다.');

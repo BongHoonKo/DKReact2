@@ -1,4 +1,4 @@
-import InnerHtml from '../components/custom/InnerHTML';
+import InnerHtml from '../../components/custom/InnerHTML';
 
 export default function JobDetailSection({
   number,
@@ -7,7 +7,7 @@ export default function JobDetailSection({
 }: {
   number: string;
   title: string;
-  content: string;
+  content?: string;
 }) {
   return (
     <section className="job-detail-section">
@@ -16,7 +16,7 @@ export default function JobDetailSection({
         <h2>{title}</h2>
       </div>
       <ul>
-        <InnerHtml html={content} />
+        <InnerHtml html={content || ''} />
       </ul>
     </section>
   );

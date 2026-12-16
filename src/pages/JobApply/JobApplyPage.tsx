@@ -1,13 +1,15 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { useSearchParams } from "react-router";
-import Field from "../components/custom/Field";
+import Field from "../../components/custom/Field";
 
-import { PickList, Response } from "../types/types";
-import { callApexRest } from "../api/apexRestApi";
+import { PickList } from "../../types/types";
+import { callApexRest } from "../../api/apexRestApi";
+import { executeGraphQL } from "../../api/graphqlClient";
+import { CREATE_JOB_APPLICATION_MUTATION } from "./query";
 
-import Spinner from "../components/custom/Spinner";
+import Spinner from "../../components/custom/Spinner";
 
-import { useConfirm } from "../components/custom/confirm/confirmContext";
+import { useConfirm } from "../../components/custom/confirm/confirmContext";
 
 export default function JobApplyPage() {
   const confirm = useConfirm();
@@ -33,6 +35,23 @@ export default function JobApplyPage() {
     }
   }, [selectedPosition, name, email, phone, reason, experience, agreement]);
 
+  const grapQLFormData = useMemo(() => {
+    const positionName = positions.find((item) => item.value === selectedPosition)?.label ?? '';
+    return {
+      Name: `${name} - ${positionName}`,
+      name__c: name,
+      Email__c: email,
+      Phone__c: phone,
+      Reason__c: reason,
+      agreement__c: agreement,
+      Self_Introduction__c: experience,
+      position__c: selectedPosition,
+      Application_Type__c: '지원서',
+    }
+  }, [
+    positions, selectedPosition, name, email, phone, reason, experience, agreement
+  ]);
+
   useEffect(() => {
     let ignore = false;
     callApexRest<PickList[]>('/react/job/positions', {
@@ -54,26 +73,38 @@ export default function JobApplyPage() {
       if(!isConfirm) return;
 
       setIsLoading(true);
-      console.log('formData ===> ', formData);
-      const resultData = await callApexRest<Response>('/react/job/submit', {
-        method: 'POST',
-        body: formData,
+
+      const graphQLResult = await executeGraphQL(CREATE_JOB_APPLICATION_MUTATION, {
+        input: {
+          Job_Application__c: grapQLFormData,
+        },
       });
-      console.log('resultData ===> ', resultData);
-      if(resultData.success) {
+
+      console.log('graphQLResult ===> ', graphQLResult);
+      if(graphQLResult) {
         setSubmitted(true);
-        window.scrollTo({ top: 0, behavior: "smooth" });
-      } else {
-        alert(resultData.message);
-        console.error(resultData.message);
       }
+      return;
+      // console.log('formData ===> ', formData);
+      // const resultData = await callApexRest<Response>('/react/job/submit', {
+      //   method: 'POST',
+      //   body: formData,
+      // });
+      // console.log('resultData ===> ', resultData);
+      // if(resultData?.success) {
+      //   setSubmitted(true);
+      //   window.scrollTo({ top: 0, behavior: "smooth" });
+      // } else {
+      //   alert(resultData?.message);
+      //   console.error(resultData.message);
+      // }
     } catch (error) {
       console.error(error);
       alert((error as Error)?.message || '지원서 제출 중 오류가 발생했습니다.');
     } finally {
       setIsLoading(false);
     }
-  }, [formData]);
+  }, [formData, grapQLFormData]);
 
   if (submitted) {
     return (

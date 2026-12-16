@@ -28,7 +28,15 @@ export type JobType = {
   deadline?: PickList;
   employmentType?: PickList;
   experience?: PickList;
-  position?: PickList;
+  position?: JobPosition;
   category?: PickList;
-  description?: PickList
+  description?: PickList;
+  content?: PickList;
+  content2?: PickList;
+  content3?: PickList;
 };
+
+export type JobPosition = {
+  value: string;
+  label: PickList;
+}

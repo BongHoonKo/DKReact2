@@ -15,9 +15,9 @@ import AuthAppLayout from "./features/authentication/layouts/AuthAppLayout";
 import AccountObjectDetail from "./pages/AccountObjectDetailPage";
 
 import JobList from './pages/JobList/JobList';
-import JobDetail from './pages/JobDetail';
-import InquiryPage from './pages/InquiryPage';
-import JobApplyPage from './pages/JobApplyPage';
+import JobDetail from './pages/JobDetail/JobDetail';
+import InquiryPage from './pages/Inquiry/InquiryPage';
+import JobApplyPage from './pages/JobApply/JobApplyPage';
 
 export const routes: RouteObject[] = [
   {

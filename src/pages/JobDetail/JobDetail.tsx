@@ -1,28 +1,53 @@
 import { useParams, Link } from "react-router";
 import { useEffect, useRef, useState } from 'react';
-import { Jobs } from '../types/types';
-import Spinner from '../components/custom/Spinner';
-import { callApexRest } from "../api/apexRestApi";
+import { JobType } from '../../types/types';
+import Spinner from '../../components/custom/Spinner';
+// import { callApexRest } from "../../api/apexRestApi";
+
+import { GET_JOB_DETAIL_QUERY } from "./query";
+import { GRAPHQL_ENDPOINT } from '../../features/search/constants';
 
 import JobDetailSection from './JobDetailSection';
 
 export default function JobDetailPage() {
   const [ isLoading, setIsLoading ] = useState(false);
   const { id } = useParams();
-  const [ job, setJob ] = useState<Jobs | null>(null);
+  const [ job, setJob ] = useState<JobType | null>(null);
   const mainRef = useRef<HTMLElement>(null);
 
   async function getJobDetail() {
     try {
       setIsLoading(true);
       if(!id) return;
-      const resultData = await callApexRest<Jobs>('/react/job/detail', {
+
+      const response = await fetch(GRAPHQL_ENDPOINT, {
         method: 'POST',
-        body: { id },
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${import.meta.env.VITE_SF_ACCESS_TOKEN}`,
+          'X-Chatter-Entity-Encoding': 'false',
+        },
+        body: JSON.stringify({
+          query: GET_JOB_DETAIL_QUERY,
+          variables: {
+            id: id,
+          },
+        }),
       });
-      console.warn(resultData);
-      if(!resultData) return;
-      setJob(resultData);
+      const data = await response.json();
+      console.log('graphqlResult ===> ', data);
+      if(data.data.uiapi.query.Job__c.edges.length > 0) {
+        const jobData = data.data.uiapi.query.Job__c.edges[0].node;
+        console.log('jobData ===> ', jobData);
+        setJob(jobData as JobType);
+      }
+      // const resultData = await callApexRest<Jobs>('/react/job/detail', {
+      //   method: 'POST',
+      //   body: { id },
+      // });
+      // console.warn(resultData);
+      // if(!resultData) return;
+      // setJob(resultData);
     } catch (error) {
       console.error('Error fetching job detail:', error);
     } finally {
@@ -73,8 +98,8 @@ export default function JobDetailPage() {
         </Link>
         <div className="job-detail-heading">
           <div>
-            <div className="eyebrow">{job?.position?.label?.toUpperCase() || ''}</div>
-            <h1>{job?.name}</h1>
+            <div className="eyebrow">{job?.position?.label?.value?.toUpperCase() || ''}</div>
+            <h1>{job?.name?.value}</h1>
             {/* <p>{job?.summary}</p> */}
           </div>
           {/* <div className="job-detail-number">N° {String(jobs.indexOf(job) + 1).padStart(2, "0")}</div> */}
@@ -82,11 +107,11 @@ export default function JobDetailPage() {
         <div className="job-detail-meta">
           <div>
             <span>경력</span>
-            <strong>{job?.experience}</strong>
+            <strong>{job?.experience?.value || ''}</strong>
           </div>
           <div>
             <span>고용 형태</span>
-            <strong>{job?.employmentType}</strong>
+            <strong>{job?.employmentType?.value || ''}</strong>
           </div>
         </div>
       </section>
@@ -100,9 +125,9 @@ export default function JobDetailPage() {
                 <InnerHtml html={job?.content || ''} />
               </p>
           </div> */}
-          <JobDetailSection number="01" title="주요 업무" content={job?.content || ''} />
-          <JobDetailSection number="02" title="자격 요건" content={job?.content2 || ''} />
-          <JobDetailSection number="03" title="우대 사항" content={job?.content3 || ''} />
+          <JobDetailSection number="01" title="주요 업무" content={job?.content?.value || ''} />
+          <JobDetailSection number="02" title="자격 요건" content={job?.content2?.value || ''} />
+          <JobDetailSection number="03" title="우대 사항" content={job?.content3?.value || ''} />
           <section className="job-process reveal">
             <div className="detail-section-heading">
               <span>04</span>

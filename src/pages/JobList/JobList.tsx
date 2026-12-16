@@ -4,7 +4,6 @@ import { Link } from 'react-router';
 
 // Components
 import Spinner from '../../components/custom/Spinner';
-import InnerHtml from '../../components/custom/InnerHTML';
 
 import { JobType, PickList } from '../../types/types';
 
@@ -50,6 +49,7 @@ export default function JobList() {
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${import.meta.env.VITE_SF_ACCESS_TOKEN}`,
+          'X-Chatter-Entity-Encoding': 'false',
         },
         body: JSON.stringify({
           query: GET_JOB_LIST_QUERY,
@@ -63,17 +63,19 @@ export default function JobList() {
         }),
       });
       const data = await response.json();
-      console.log(`graphql ${((performance.now() - startedAt) / 1000).toFixed(3)}s`);
-      const connection = data.data.uiapi.query.Job__c;
-      setEndCursor(connection.pageInfo.endCursor);
       console.log('graphqlResult ===> ', data);
-      const formattedResult = connection.edges.map((edge: any) => (edge.node as JobType));
-      const { pageInfo, totalCount } = connection;
+      console.log(`graphql ${((performance.now() - startedAt) / 1000).toFixed(3)}s`);
+
+      const connection = data.data.uiapi.query.Job__c;
+      const { pageInfo, totalCount, edges } = connection;
+      const formattedResult = edges.map((edge: any) => (edge.node as JobType));
       console.log('formattedResult ===> ', formattedResult);
+      
       setJobs(prev => (page === 1 ? formattedResult : [...prev, ...formattedResult]));
       setTotalCount(totalCount);
       setPageNumber(page);
       setHasMore(pageInfo.hasNextPage);
+      setEndCursor(pageInfo.endCursor);
     } catch(error) {
       console.error('Error fetching job list:', error);
     } finally {
@@ -197,9 +199,7 @@ export default function JobList() {
             <Link to={`/jobs/${job.id}`} className="job-row" key={job.id}>
               <div className="job-team">{job.category?.label}</div>
               <div className="job-main">
-                <h3>
-                  <InnerHtml html={job.name?.value || ''} />
-                </h3>
+                <h3>{job.name?.value}</h3>
                 <p>{job.description?.value}</p>
                 <div className="job-meta">
                   {/* <span>{job.location}</span> */}
