@@ -9,3 +9,20 @@ export const CREATE_JOB_APPLICATION_MUTATION = `
     }
   }
 `;
+
+export const GET_JOB_POSITIONS_QUERY = `
+    query getJobPositions {
+        uiapi {
+            query {
+                Job_Positions__c(first: 50) {
+                    edges {
+                        node {
+                            value: Id
+                            label: Name { value }
+                        }
+                    }
+                }
+            }
+        }
+    }
+`;

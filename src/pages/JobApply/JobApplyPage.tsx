@@ -3,9 +3,10 @@ import { useSearchParams } from "react-router";
 import Field from "../../components/custom/Field";
 
 import { PickList } from "../../types/types";
-import { callApexRest } from "../../api/apexRestApi";
+// import { callApexRest } from "../../api/apexRestApi";
 import { executeGraphQL } from "../../api/graphqlClient";
-import { CREATE_JOB_APPLICATION_MUTATION } from "./query";
+import { CREATE_JOB_APPLICATION_MUTATION, GET_JOB_POSITIONS_QUERY } from "./query";
+import { GRAPHQL_ENDPOINT } from '../../features/search/constants';
 
 import Spinner from "../../components/custom/Spinner";
 
@@ -52,17 +53,42 @@ export default function JobApplyPage() {
     positions, selectedPosition, name, email, phone, reason, experience, agreement
   ]);
 
-  useEffect(() => {
-    let ignore = false;
-    callApexRest<PickList[]>('/react/job/positions', {
+  async function getPositions() {
+    const response = await fetch(GRAPHQL_ENDPOINT, {
       method: 'POST',
-    }).then(resultData => {
-      console.log('resultData ===> ', resultData);
-      if(!ignore) setPositions(resultData || []);
-    }).catch(error => console.error(error));
-    return () => {
-      ignore = true;
-    };
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${import.meta.env.VITE_SF_ACCESS_TOKEN}`,
+        'X-Chatter-Entity-Encoding': 'false',
+      },
+      body: JSON.stringify({
+        query: GET_JOB_POSITIONS_QUERY,
+      }),
+    });
+    const data = await response.json();
+    console.log('data ===> ', data);
+    if(data.data.uiapi.query.Job_Positions__c.edges.length > 0) {
+      const positions = data.data.uiapi.query.Job_Positions__c.edges.map((edge: any) => ({
+        value: edge.node.value,
+        label: edge.node.label.value,
+      }));
+      setPositions(positions);
+    }
+  }
+
+  useEffect(() => {
+    // let ignore = false;
+    // callApexRest<PickList[]>('/react/job/positions', {
+    //   method: 'POST',
+    // }).then(resultData => {
+    //   console.log('resultData ===> ', resultData);
+    //   if(!ignore) setPositions(resultData || []);
+    // }).catch(error => console.error(error));
+    // return () => {
+    //   ignore = true;
+    // };
+
+    getPositions();
   }, []);
 
   const handleSubmit = useCallback(async (event: React.FormEvent<HTMLFormElement>) => {
