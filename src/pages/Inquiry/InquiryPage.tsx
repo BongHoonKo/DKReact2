@@ -1,5 +1,5 @@
 import { useState, useMemo, useCallback, useEffect } from "react";
-import { callApexRest } from "../../api/apexRestApi";
+// import { callApexRest } from "../../api/apexRestApi";
 import Spinner from "../../components/custom/Spinner";
 import Field from "../../components/custom/Field";
 import { useSearchParams } from "react-router";
@@ -8,6 +8,9 @@ import { useConfirm } from "../../components/custom/confirm/confirmContext";
 
 import { CREATE_INQUIRY_MUTATION } from "./query";
 import { executeGraphQL } from "../../api/graphqlClient";
+import { GetPickListQuery } from '../../api/query';
+import { GRAPHQL_ENDPOINT } from "@/features/search/constants";
+import { formatPickList } from '../../features/search/utils/picklistUtils';
 
 // type InquiryResponse = {
 //   success: boolean;
@@ -29,19 +32,44 @@ export default function InquiryPage() {
 
   const [inquiryTypes, setInquiryTypes] = useState<PickList[]>([]);
 
+  async function getInquiryTypes() {
+    const objectName = 'Inquiry__c', 
+          fieldName = 'type__c';
+    const response = await fetch(GRAPHQL_ENDPOINT, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${import.meta.env.VITE_SF_ACCESS_TOKEN}`,
+      },
+      body: JSON.stringify({
+        query: GetPickListQuery,
+        variables: {
+          objectName,
+          fieldName,
+        },
+      }),
+    })
+    const data = await response.json();
+    console.log('data ===> ', data);
+    const formattedResult = formatPickList(data, fieldName);
+    console.log('formatted Inquiry Types ===> ', formattedResult);
+    setInquiryTypes(formattedResult || []);
+  }
+
   useEffect(() => {
-    let ignore = false;
-    callApexRest<PickList[]>('/react/picklist', {
-        method: 'POST',
-        body: {
-          objectName: 'Inquiry__c',
-          fieldName: 'type__c'
-        }
-    }).then((resultData) => {
-      if (!ignore) setInquiryTypes(resultData || []);
-    }).catch((error) => console.error(error));
+    // let ignore = false;
+    getInquiryTypes();
+    // callApexRest<PickList[]>('/react/picklist', {
+    //     method: 'POST',
+    //     body: {
+    //       objectName: 'Inquiry__c',
+    //       fieldName: 'type__c'
+    //     }
+    // }).then((resultData) => {
+    //   if (!ignore) setInquiryTypes(resultData || []);
+    // }).catch((error) => console.error(error));
     return () => {
-      ignore = true;
+      // ignore = true;
     };
   }, []);
 
