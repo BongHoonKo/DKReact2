@@ -1,11 +1,11 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router';
-// import { callApexRest } from "../../api/apexRestApi";
+import { callApexRest } from "../../api/apexRestApi";
 
 // Components
 import Spinner from '../../components/custom/Spinner';
 
-import { JobType, PickList } from '../../types/types';
+import { JobType, PickList, Jobs } from '../../types/types';
 
 // Constants
 const PAGE_SIZE = 10;
@@ -40,6 +40,39 @@ export default function JobList() {
   const mainRef = useRef<HTMLElement>(null);
   /* -------------------------------------------------------------- */
 
+  type JobListResponse = {
+    jobs: Jobs[];
+    totalCount: number;
+  }
+  
+  async function getJobList2(page: number) {
+    setIsLoading(true);
+    const startedAt = performance.now();
+    try {
+      const resultData = await callApexRest<JobListResponse>('/react/job/list', {
+        method: 'POST',
+        body: { pageSize: PAGE_SIZE, pageNumber: page, category: selectedCategory },
+      });
+      console.log(
+        `%cApex Class Method ${((performance.now() - startedAt) / 1000).toFixed(3)}s`,
+        'color:#fff;background:#e8590c;font-weight:700;padding:2px 6px;border-radius:4px;',
+      );
+      console.log('resultData ===> ', resultData);
+      // const newJobs = resultData?.jobs || [];
+      // const total = resultData?.totalCount || 0;
+  
+      // setJobs(prev => (page === 1 ? newJobs : [...prev, ...newJobs]));
+      // setTotalCount(total);
+      // setPageNumber(page);
+      // setHasMore(newJobs.length === PAGE_SIZE && (page - 1) * PAGE_SIZE + newJobs.length < total);
+    } catch(error) {
+      console.error('Error fetching job list:', error);
+      setHasMore(false);
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
   async function getJobList(page: number) {
     try {
       setIsLoading(true);
@@ -64,7 +97,10 @@ export default function JobList() {
       });
       const data = await response.json();
       console.log('graphqlResult ===> ', data);
-      console.log(`graphql ${((performance.now() - startedAt) / 1000).toFixed(3)}s`);
+      console.log(
+        `%cgraphql ${((performance.now() - startedAt) / 1000).toFixed(3)}s`,
+        'color:#fff;background:#0085c9;font-weight:700;padding:2px 6px;border-radius:4px;',
+      );
 
       const connection = data.data.uiapi.query.Job__c;
       const { pageInfo, totalCount, edges } = connection;
@@ -139,16 +175,18 @@ export default function JobList() {
 
   useEffect(() => {
     getJobList(1);
+    getJobList2(1);
   }, [selectedCategory]);
 
   useEffect(() => {
     const sentinel = sentinelRef.current;
-    if (!sentinel || !hasMore) return;
+    if (!sentinel || !hasMore || pageNumber < 1) return;
 
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
           getJobList(pageNumber + 1);
+          getJobList2(pageNumber + 1);
         }
       },
       { rootMargin: '200px' },
@@ -229,36 +267,6 @@ export default function JobList() {
     </main>
   );
 }
-
-// type JobListResponse = {
-//   jobs: Jobs[];
-//   totalCount: number;
-// }
-
-// async function getJobList(page: number, category: string = selectedCategory) {
-//   setIsLoading(true);
-//   const startedAt = performance.now();
-//   try {
-//     const resultData = await callApexRest<JobListResponse>('/react/job/list', {
-//       method: 'POST',
-//       body: { pageSize: PAGE_SIZE, pageNumber: page, category },
-//     });
-//     console.log(`getJobList ${((performance.now() - startedAt) / 1000).toFixed(3)}s`);
-//     console.log('resultData ===> ', resultData);
-//     // const newJobs = resultData?.jobs || [];
-//     // const total = resultData?.totalCount || 0;
-
-//     // setJobs(prev => (page === 1 ? newJobs : [...prev, ...newJobs]));
-//     // setTotalCount(total);
-//     // setPageNumber(page);
-//     // setHasMore(newJobs.length === PAGE_SIZE && (page - 1) * PAGE_SIZE + newJobs.length < total);
-//   } catch(error) {
-//     console.error('Error fetching job list:', error);
-//     setHasMore(false);
-//   } finally {
-//     setIsLoading(false);
-//   }
-// }
 
 
 // const result = await callApexRest<PickList[]>('/react/picklist', {
