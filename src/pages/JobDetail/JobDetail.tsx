@@ -1,13 +1,15 @@
 import { useParams, Link } from "react-router";
 import { useEffect, useRef, useState } from 'react';
-import { JobType } from '../../types/types';
+import { JobType, UiapiQuery } from '../../types/types';
 import Spinner from '../../components/custom/Spinner';
+import { createDataSDK } from '@salesforce/platform-sdk';
 // import { callApexRest } from "../../api/apexRestApi";
 
 import { GET_JOB_DETAIL_QUERY } from "./query";
-import { GRAPHQL_ENDPOINT } from '../../features/search/constants';
 
 import JobDetailSection from './JobDetailSection';
+
+type GetJobDetailQueryResponse = UiapiQuery<'Job__c', JobType>;
 
 export default function JobDetailPage() {
   const [ isLoading, setIsLoading ] = useState(false);
@@ -20,26 +22,19 @@ export default function JobDetailPage() {
       setIsLoading(true);
       if(!id) return;
 
-      const response = await fetch(GRAPHQL_ENDPOINT, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${import.meta.env.VITE_SF_ACCESS_TOKEN}`,
-          'X-Chatter-Entity-Encoding': 'false',
-        },
-        body: JSON.stringify({
-          query: GET_JOB_DETAIL_QUERY,
-          variables: {
-            id: id,
-          },
-        }),
+      // SDK가 인증(CSRF)을 처리하므로 Authorization 헤더 불필요
+      const sdk = await createDataSDK();
+      const result = await sdk.graphql!.query<GetJobDetailQueryResponse>({
+        query: GET_JOB_DETAIL_QUERY,
+        variables: { id },
+        // headers: { 'X-Chatter-Entity-Encoding': 'false' },
       });
-      const data = await response.json();
-      console.log('graphqlResult ===> ', data);
-      if(data.data.uiapi.query.Job__c.edges.length > 0) {
-        const jobData = data.data.uiapi.query.Job__c.edges[0].node;
-        console.log('jobData ===> ', jobData);
-        setJob(jobData as JobType);
+      if (result.errors?.length) {
+        throw new Error(result.errors.map((e) => e.message).join('; '));
+      }
+      const jobData = result.data?.uiapi.query.Job__c.edges[0]?.node;
+      if (jobData) {
+        setJob(jobData);
       }
       // const resultData = await callApexRest<Jobs>('/react/job/detail', {
       //   method: 'POST',

@@ -3,14 +3,16 @@ import { useState, useMemo, useCallback, useEffect } from "react";
 import Spinner from "../../components/custom/Spinner";
 import Field from "../../components/custom/Field";
 import { useSearchParams } from "react-router";
-import { PickList } from "../../types/types";
+import { PickList, UiapiPickListQuery } from "../../types/types";
 import { useConfirm } from "../../components/custom/confirm/confirmContext";
 
 import { CREATE_INQUIRY_MUTATION } from "./query";
 import { executeGraphQL } from "../../api/graphqlClient";
 import { GetPickListQuery } from '../../api/query';
-import { GRAPHQL_ENDPOINT } from "@/features/search/constants";
-import { formatPickList } from '../../features/search/utils/picklistUtils';
+// import { GRAPHQL_ENDPOINT } from "@/features/search/constants";
+// import { formatPickList } from '../../features/search/utils/picklistUtils';
+
+import { createDataSDK } from '@salesforce/platform-sdk';
 
 // type InquiryResponse = {
 //   success: boolean;
@@ -35,25 +37,37 @@ export default function InquiryPage() {
   async function getInquiryTypes() {
     const objectName = 'Inquiry__c', 
           fieldName = 'type__c';
-    const response = await fetch(GRAPHQL_ENDPOINT, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${import.meta.env.VITE_SF_ACCESS_TOKEN}`,
+
+    const sdk = await createDataSDK();
+    const result = await sdk.graphql!.query<UiapiPickListQuery>({
+      query: GetPickListQuery,
+      variables: {
+        objectName,
+        fieldName,
       },
-      body: JSON.stringify({
-        query: GetPickListQuery,
-        variables: {
-          objectName,
-          fieldName,
-        },
-      }),
-    })
-    const data = await response.json();
-    console.log('data ===> ', data);
-    const formattedResult = formatPickList(data, fieldName);
-    console.log('formatted Inquiry Types ===> ', formattedResult);
-    setInquiryTypes(formattedResult || []);
+    });
+    console.log('inquiryTypes result:', result);
+    const inquiryTypes: PickList[] = result.data?.uiapi?.objectInfos[0]?.fields[0]?.picklistValuesByRecordTypeIDs[0]?.picklistValues || [];
+    setInquiryTypes(inquiryTypes);
+    // const response = await fetch(GRAPHQL_ENDPOINT, {
+    //   method: 'POST',
+    //   headers: {
+    //     'Content-Type': 'application/json',
+    //     'Authorization': `Bearer ${import.meta.env.VITE_SF_ACCESS_TOKEN}`,
+    //   },
+    //   body: JSON.stringify({
+    //     query: GetPickListQuery,
+    //     variables: {
+    //       objectName,
+    //       fieldName,
+    //     },
+    //   }),
+    // })
+    // const data = await response.json();
+    // console.log('data ===> ', data);
+    // const formattedResult = formatPickList(data, fieldName);
+    // console.log('formatted Inquiry Types ===> ', formattedResult);
+    // setInquiryTypes(formattedResult || []);
   }
 
   useEffect(() => {
@@ -194,7 +208,7 @@ export default function InquiryPage() {
                   문의 유형을 선택해 주세요
                 </option>
                 {inquiryTypes.map((option) => (
-                  <option key={option.value} value={option.value}>
+                  <option key={option.value} value={option.value ?? ''}>
                     {option.label}
                   </option>
                 ))}

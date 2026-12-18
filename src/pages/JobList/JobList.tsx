@@ -1,22 +1,24 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router';
 import { callApexRest } from "../../api/apexRestApi";
+import { createDataSDK } from '@salesforce/platform-sdk';
 
 // Components
 import Spinner from '../../components/custom/Spinner';
 
-import { JobType, PickList, Jobs } from '../../types/types';
+import { JobType, PickList, Jobs, UiapiQuery, UiapiPickListQuery } from '../../types/types';
 
 // Constants
 const PAGE_SIZE = 10;
-import { ALL_CATEGORY, GRAPHQL_ENDPOINT } from '../../features/search/constants';
+// import { ALL_CATEGORY, GRAPHQL_ENDPOINT } from '../../features/search/constants';
+import { ALL_CATEGORY } from '../../features/search/constants';
 
 // Queries
 import { GET_JOB_LIST_QUERY } from './query';
 import { GetPickListQuery } from '../../api/query';
 
 // Utils
-import { formatPickList } from '../../features/search/utils/picklistUtils';
+// import { formatPickList } from '../../features/search/utils/picklistUtils';
 
 export default function JobList() {
    /* -------------------------------------------------------------- */
@@ -77,41 +79,54 @@ export default function JobList() {
     try {
       setIsLoading(true);
       const startedAt = performance.now();
-      const response = await fetch(GRAPHQL_ENDPOINT, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${import.meta.env.VITE_SF_ACCESS_TOKEN}`,
-          'X-Chatter-Entity-Encoding': 'false',
-        },
-        body: JSON.stringify({
-          query: GET_JOB_LIST_QUERY,
-          variables: {
-            pageSize: PAGE_SIZE,
-            after: page > 1 ? endCursor : null,
-            where: {
-              "category__c": selectedCategory ? { "eq": selectedCategory } : null
-            }
-          },
-        }),
+      const sdk = await createDataSDK();
+      const result = await sdk?.graphql!.query<UiapiQuery<'Job__c', JobType>>({
+        query: GET_JOB_LIST_QUERY,
+        variables: {
+          pageSize: PAGE_SIZE,
+          after: page > 1 ? endCursor : null,
+          where: {
+            "category__c": selectedCategory ? { "eq": selectedCategory } : null
+          }
+        }
       });
-      const data = await response.json();
-      console.log('graphqlResult ===> ', data);
+      console.log('jobList result:', result);
+      // const response = await fetch(GRAPHQL_ENDPOINT, {
+      //   method: 'POST',
+      //   headers: {
+      //     'Content-Type': 'application/json',
+      //     'Authorization': `Bearer ${import.meta.env.VITE_SF_ACCESS_TOKEN}`,
+      //     'X-Chatter-Entity-Encoding': 'false',
+      //   },
+      //   body: JSON.stringify({
+      //     query: GET_JOB_LIST_QUERY,
+      //     variables: {
+      //       pageSize: PAGE_SIZE,
+      //       after: page > 1 ? endCursor : null,
+      //       where: {
+      //         "category__c": selectedCategory ? { "eq": selectedCategory } : null
+      //       }
+      //     },
+      //   }),
+      // });
+      // const data = await response.json();
+      // console.log('graphqlResult ===> ', data);
       console.log(
         `%cgraphql ${((performance.now() - startedAt) / 1000).toFixed(3)}s`,
         'color:#fff;background:#0085c9;font-weight:700;padding:2px 6px;border-radius:4px;',
       );
 
-      const connection = data.data.uiapi.query.Job__c;
+      const connection = result?.data?.uiapi?.query?.Job__c;
+      if(!connection) return;
       const { pageInfo, totalCount, edges } = connection;
       const formattedResult = edges.map((edge: any) => (edge.node as JobType));
       console.log('formattedResult ===> ', formattedResult);
       
       setJobs(prev => (page === 1 ? formattedResult : [...prev, ...formattedResult]));
-      setTotalCount(totalCount);
+      setTotalCount(totalCount || 0);
       setPageNumber(page);
-      setHasMore(pageInfo.hasNextPage);
-      setEndCursor(pageInfo.endCursor);
+      setHasMore(pageInfo?.hasNextPage || false);
+      setEndCursor(pageInfo?.endCursor || null);
     } catch(error) {
       console.error('Error fetching job list:', error);
     } finally {
@@ -123,26 +138,38 @@ export default function JobList() {
     try {
       const objectName = 'Job__c', 
             fieldName = 'category__c';
-      const response = await fetch(GRAPHQL_ENDPOINT, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${import.meta.env.VITE_SF_ACCESS_TOKEN}`,
-        },
-        body: JSON.stringify({
-          query: GetPickListQuery,
-          variables: {
-            objectName,
-            fieldName,
-          },
-        })
-      });
 
-      const json = await response.json();
-      console.log('json ===> ', json);
-      const formattedResult = formatPickList(json, fieldName);
-      console.log('formatted Categories ===> ', formattedResult);
-      setCategories([ALL_CATEGORY, ...(formattedResult || [])]);
+      const sdk = await createDataSDK();
+      const result = await sdk?.graphql!.query<UiapiPickListQuery>({
+        query: GetPickListQuery,
+        variables: {
+          objectName,
+          fieldName,
+        },
+      });
+      console.log('categories result:', result);
+      const categories: PickList[] = result?.data?.uiapi?.objectInfos[0]?.fields[0]?.picklistValuesByRecordTypeIDs[0]?.picklistValues || [];
+      setCategories([ALL_CATEGORY, ...(categories || [])]);
+      // const response = await fetch(GRAPHQL_ENDPOINT, {
+      //   method: 'POST',
+      //   headers: {
+      //     'Content-Type': 'application/json',
+      //     'Authorization': `Bearer ${import.meta.env.VITE_SF_ACCESS_TOKEN}`,
+      //   },
+      //   body: JSON.stringify({
+      //     query: GetPickListQuery,
+      //     variables: {
+      //       objectName,
+      //       fieldName,
+      //     },
+      //   })
+      // });
+
+      // const json = await response.json();
+      // console.log('json ===> ', json);
+      // const formattedResult = formatPickList(json, fieldName);
+      // console.log('formatted Categories ===> ', formattedResult);
+      // setCategories([ALL_CATEGORY, ...(formattedResult || [])]);
     } catch(error) {
       console.error('Error fetching categories:', error);
     }
@@ -225,7 +252,7 @@ export default function JobList() {
               <button
                 key={item.value}
                 className={selectedCategory === item.value ? "filter active" : "filter"}
-                onClick={() => setSelectedCategory(item.value)}
+                onClick={() => setSelectedCategory(item.value ?? '')}
               >
                 {item.label}
               </button>

@@ -1,7 +1,7 @@
 
 export type PickList = {
-  label?: string;
-  value: string;
+  label: string | null;
+  value: string | null;
 };
 export type Response = {
   success: boolean;
@@ -22,21 +22,55 @@ export type Jobs = {
   category?: string;
 };
 
+export type FieldValue<T = string> = { value: T | null };
 export type JobType = {
   id?: string;
-  name: PickList;
-  deadline?: PickList;
+  name: FieldValue;
+  deadline?: FieldValue;
   employmentType?: PickList;
   experience?: PickList;
-  position?: JobPosition;
+  position?: JobPosition | null;
   category?: PickList;
-  description?: PickList;
-  content?: PickList;
-  content2?: PickList;
-  content3?: PickList;
+  description?: FieldValue;
+  content?: FieldValue;
+  content2?: FieldValue;
+  content3?: FieldValue;
 };
 
 export type JobPosition = {
   value: string;
-  label: PickList;
+  label: FieldValue;
+}
+
+export type UiapiQuery<TObject extends string, TNode> = {
+  uiapi: {
+    query: {
+      [K in TObject]: {
+        edges: { node: TNode }[], 
+        totalCount?: number, 
+        pageInfo?: { hasNextPage: boolean, endCursor: string } 
+      };
+    }
+  }
+}
+
+export type UiapiTotalCountQuery<TObject extends string, TResult> = {
+  uiapi: {
+    query: {
+      [K in TObject]: TResult;
+    }
+  }
+};
+
+export type UiapiPickListQuery = {
+	uiapi: {
+		objectInfos: {
+        fields: {
+				  ApiName: string;
+          picklistValuesByRecordTypeIDs: {
+            picklistValues: PickList[]
+          }[];
+			}[];
+		}[];
+	}
 }

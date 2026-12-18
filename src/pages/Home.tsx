@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 
-import { GRAPHQL_ENDPOINT } from "../features/search/constants";
+// import { GRAPHQL_ENDPOINT } from "../features/search/constants";
+import { UiapiTotalCountQuery } from '../types/types';
+import { createDataSDK } from '@salesforce/platform-sdk';
 
 // import { callApexRest } from "../api/apexRestApi";
 
@@ -187,17 +189,24 @@ export default function HomePage() {
       }
     `;
 
-    const response = await fetch(GRAPHQL_ENDPOINT, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${import.meta.env.VITE_SF_ACCESS_TOKEN}`,
-      },
-      body: JSON.stringify({ query: totalCountQuery }),
+    const sdk = await createDataSDK();
+    const result = await sdk.graphql!.query<UiapiTotalCountQuery<'Job__c', { totalCount: number }>>({
+      query: totalCountQuery,
     });
-    const data = await response.json();
-    console.log('totalCount data:', data);
-    setTotalCount(data?.data?.uiapi?.query?.Job__c?.totalCount || 0);
+    console.log('totalCount result:', result);
+    setTotalCount(result.data?.uiapi.query.Job__c.totalCount || 0);
+
+    // const response = await fetch(GRAPHQL_ENDPOINT, {
+    //   method: 'POST',
+    //   headers: {
+    //     'Content-Type': 'application/json',
+    //     'Authorization': `Bearer ${import.meta.env.VITE_SF_ACCESS_TOKEN}`,
+    //   },
+    //   body: JSON.stringify({ query: totalCountQuery }),
+    // });
+    // const data = await response.json();
+    // console.log('totalCount data:', data);
+    // setTotalCount(data?.data?.uiapi?.query?.Job__c?.totalCount || 0);
   }
 
   useEffect(() => {

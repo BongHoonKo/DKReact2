@@ -2,11 +2,12 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import { useSearchParams } from "react-router";
 import Field from "../../components/custom/Field";
 
-import { PickList } from "../../types/types";
+import { createDataSDK } from '@salesforce/platform-sdk';
+import { PickList, JobPosition, UiapiQuery } from "../../types/types";
 // import { callApexRest } from "../../api/apexRestApi";
 import { executeGraphQL } from "../../api/graphqlClient";
 import { CREATE_JOB_APPLICATION_MUTATION, GET_JOB_POSITIONS_QUERY } from "./query";
-import { GRAPHQL_ENDPOINT } from '../../features/search/constants';
+// import { GRAPHQL_ENDPOINT } from '../../features/search/constants';
 
 import Spinner from "../../components/custom/Spinner";
 
@@ -54,26 +55,39 @@ export default function JobApplyPage() {
   ]);
 
   async function getPositions() {
-    const response = await fetch(GRAPHQL_ENDPOINT, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${import.meta.env.VITE_SF_ACCESS_TOKEN}`,
-        'X-Chatter-Entity-Encoding': 'false',
-      },
-      body: JSON.stringify({
-        query: GET_JOB_POSITIONS_QUERY,
-      }),
+    const sdk = await createDataSDK();
+    const result = await sdk?.graphql!.query<UiapiQuery<'Job_Positions__c', JobPosition>>({
+      query: GET_JOB_POSITIONS_QUERY,
     });
-    const data = await response.json();
-    console.log('data ===> ', data);
-    if(data.data.uiapi.query.Job_Positions__c.edges.length > 0) {
-      const positions = data.data.uiapi.query.Job_Positions__c.edges.map((edge: any) => ({
+    console.log('positions result:', result);
+    const positions: PickList[] = result?.data?.uiapi?.query?.Job_Positions__c?.edges?.map(edge => {
+      return {
         value: edge.node.value,
         label: edge.node.label.value,
-      }));
-      setPositions(positions);
-    }
+      }
+    }) || [];
+    setPositions(positions);
+    // setPositions();
+    // const response = await fetch(GRAPHQL_ENDPOINT, {
+    //   method: 'POST',
+    //   headers: {
+    //     'Content-Type': 'application/json',
+    //     'Authorization': `Bearer ${import.meta.env.VITE_SF_ACCESS_TOKEN}`,
+    //     'X-Chatter-Entity-Encoding': 'false',
+    //   },
+    //   body: JSON.stringify({
+    //     query: GET_JOB_POSITIONS_QUERY,
+    //   }),
+    // });
+    // const data = await response.json();
+    // console.log('data ===> ', data);
+    // if(data.data.uiapi.query.Job_Positions__c.edges.length > 0) {
+    //   const positions = data.data.uiapi.query.Job_Positions__c.edges.map((edge: any) => ({
+    //     value: edge.node.value,
+    //     label: edge.node.label.value,
+    //   }));
+    //   setPositions(positions);
+    // }
   }
 
   useEffect(() => {
@@ -179,7 +193,7 @@ export default function JobApplyPage() {
                   포지션을 선택해 주세요
                 </option>
                 {positions.map((position) => (
-                  <option key={position.value} value={position.value}>{position.label}</option>
+                  <option key={position.value} value={position.value ?? ''}>{position.label}</option>
                 ))}
                 {/* <option value="talentpool">인재풀 등록</option> */}
               </select>
